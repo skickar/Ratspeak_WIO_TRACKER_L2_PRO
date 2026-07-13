@@ -68,6 +68,7 @@ private:
     lv_obj_t* _inputRow = nullptr;
     lv_obj_t* _textarea = nullptr;
     lv_obj_t* _btnSend = nullptr;
+    lv_obj_t* _kb = nullptr;   // badge touch on-screen keyboard (RETIA_BADGE)
     lv_obj_t* _sendOverlay = nullptr;
     lv_obj_t* _sendRows[3] = {};
     lv_obj_t* _sendLabels[3] = {};

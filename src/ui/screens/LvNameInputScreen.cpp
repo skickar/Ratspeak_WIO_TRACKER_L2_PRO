@@ -129,6 +129,9 @@ void LvNameInputScreen::createUI(lv_obj_t* parent) {
     lv_obj_set_size(kb, Theme::SCREEN_W, 128);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+    // The default font (lv_font_rsdeck_14) has no LVGL symbol glyphs, so the
+    // checkmark/backspace/close keys render blank. Montserrat includes them.
+    lv_obj_set_style_text_font(kb, &lv_font_montserrat_16, 0);
     lv_keyboard_set_textarea(kb, _textarea);
     // The keyboard's checkmark (READY) or close (CANCEL) confirms the name.
     auto kbDone = [](lv_event_t* e) {

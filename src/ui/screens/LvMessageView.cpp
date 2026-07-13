@@ -261,6 +261,9 @@ void LvMessageView::createUI(lv_obj_t* parent) {
         lv_event_code_t code = lv_event_get_code(e);
         if (code == LV_EVENT_FOCUSED || code == LV_EVENT_CLICKED || code == LV_EVENT_PRESSED) {
             self->refreshComposerPlaceholder();
+#ifdef RETIA_BADGE
+            if (self->_kb) lv_obj_clear_flag(self->_kb, LV_OBJ_FLAG_HIDDEN);  // tap field -> show OSK
+#endif
         } else if (code == LV_EVENT_DEFOCUSED) {
             self->refreshComposerPlaceholder();
         }
@@ -289,6 +292,53 @@ void LvMessageView::createUI(lv_obj_t* parent) {
         self->_suppressNextSendClick = true;
         self->showSendModeMenu();
     }, LV_EVENT_LONG_PRESSED, this);
+
+#ifdef RETIA_BADGE
+    // Touch on-screen keyboard for the badge (no physical keyboard). It is NOT
+    // bound to the textarea (whose display carries a trailing "_" caret); instead
+    // we feed key presses into _inputText, the composer's source of truth, so the
+    // existing caret/placeholder/send logic keeps working. Shown when the field
+    // is tapped, hidden after send/close.
+    _kb = lv_keyboard_create(parent);
+    lv_obj_set_size(_kb, Theme::SCREEN_W, 120);
+    lv_obj_align(_kb, LV_ALIGN_BOTTOM_MID, 0, -kInputH);   // sits above the input row
+    lv_keyboard_set_mode(_kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+    lv_obj_set_style_text_font(_kb, &lv_font_montserrat_16, 0);  // symbol glyphs
+    lv_keyboard_set_textarea(_kb, nullptr);
+    lv_obj_add_flag(_kb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(_kb, [](lv_event_t* e) {
+        auto* self = (LvMessageView*)lv_event_get_user_data(e);
+        lv_obj_t* kb = lv_event_get_target(e);
+        lv_event_code_t code = lv_event_get_code(e);
+        if (code == LV_EVENT_READY) {            // checkmark -> send
+            self->sendCurrentMessage(false);
+            lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+            return;
+        }
+        if (code == LV_EVENT_CANCEL) {           // close -> hide keyboard
+            lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+            return;
+        }
+        if (code != LV_EVENT_VALUE_CHANGED) return;
+        uint32_t id = lv_btnmatrix_get_selected_btn(kb);
+        if (id == LV_BTNMATRIX_BTN_NONE) return;
+        const char* txt = lv_btnmatrix_get_btn_text(kb, id);
+        if (!txt) return;
+        if (strcmp(txt, LV_SYMBOL_BACKSPACE) == 0) {
+            if (!self->_inputText.empty()) { self->_inputText.pop_back(); self->updateComposerState(); }
+            return;
+        }
+        // Control / mode-switch keys: the default keyboard handler manages these
+        // (map switching, OK/close events above); don't treat them as text.
+        if (strcmp(txt, LV_SYMBOL_OK) == 0 || strcmp(txt, LV_SYMBOL_NEW_LINE) == 0 ||
+            strcmp(txt, LV_SYMBOL_KEYBOARD) == 0 || strcmp(txt, LV_SYMBOL_LEFT) == 0 ||
+            strcmp(txt, LV_SYMBOL_RIGHT) == 0 || strcmp(txt, "ABC") == 0 ||
+            strcmp(txt, "abc") == 0 || strcmp(txt, "1#") == 0) return;
+        // Content key (letter, digit, symbol, or space): append to the buffer.
+        self->_inputText += txt;
+        self->updateComposerState();
+    }, LV_EVENT_ALL, this);
+#endif
 
     updateHeader();
     updateComposerState();
