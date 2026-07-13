@@ -19,7 +19,11 @@ static void lvgl_flush_cb(lv_disp_drv_t* drv, const lv_area_t* area, lv_color_t*
 
 bool Display::begin() {
     _gfx.init();
+#ifdef RETIA_BADGE
+    _gfx.setRotation(3);  // Badge ILI9341 is mounted 180° vs the T-Deck panel
+#else
     _gfx.setRotation(1);  // Landscape: 320x240
+#endif
     _gfx.setBrightness(0);
     _gfx.fillScreen(TFT_BLACK);
 

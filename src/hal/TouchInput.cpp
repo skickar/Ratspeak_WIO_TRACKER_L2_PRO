@@ -2,9 +2,88 @@
 
 TouchInput* TouchInput::_instance = nullptr;
 
+#ifdef RETIA_BADGE
+// -----------------------------------------------------------------------------
+// Retia badge touch: XPT2046 resistive controller on CROSSED SPI data lines
+// (schematic bug RN5) — the chip's DIN is wired to the bus MISO net (GPIO12) and
+// its DOUT to the bus MOSI net (GPIO11), so no SPI peripheral can reach it. We
+// bit-bang the transaction with the pin roles reversed, then hand the shared
+// pins back to the FSPI (SPI2) peripheral so the ILI9341/LoRa never notice.
+// MUST run on the loop/LVGL task only (it detours the shared bus). Ported from
+// the bench-proven wadamesh RetiaXPT2046Touch driver.
+// -----------------------------------------------------------------------------
+#include "esp_rom_gpio.h"
+#include "soc/gpio_sig_map.h"
+
+// Bench corner-tap calibration (raw XPT counts, landscape 320x240):
+//   raw X: left ~3850 -> right ~450 (inverted);  raw Y: top ~430 -> bottom ~3700
+static constexpr int XPT_RAW_X_LEFT   = 3850;
+static constexpr int XPT_RAW_X_RIGHT  = 450;
+static constexpr int XPT_RAW_Y_TOP    = 430;
+static constexpr int XPT_RAW_Y_BOTTOM = 3700;
+
+// One reversed-role bit-banged 8-bit command + 16-bit response.
+static uint16_t xptXfer(uint8_t cmd) {
+    digitalWrite(TOUCH_CS, LOW);
+    delayMicroseconds(2);
+    for (int i = 7; i >= 0; i--) {
+        digitalWrite(SPI_MISO, (cmd >> i) & 1);   // chip DIN sits on the MISO net (bug)
+        delayMicroseconds(1);
+        digitalWrite(SPI_SCK, HIGH); delayMicroseconds(1);
+        digitalWrite(SPI_SCK, LOW);  delayMicroseconds(1);
+    }
+    uint16_t v = 0;
+    digitalWrite(SPI_MISO, LOW);
+    for (int i = 0; i < 16; i++) {
+        digitalWrite(SPI_SCK, HIGH); delayMicroseconds(1);
+        v = (v << 1) | digitalRead(SPI_MOSI);      // chip DOUT sits on the MOSI net (bug)
+        digitalWrite(SPI_SCK, LOW);  delayMicroseconds(1);
+    }
+    digitalWrite(TOUCH_CS, HIGH);
+    return (v >> 3) & 0x0FFF;
+}
+
+// Take the shared pins over as GPIO, read the panel, restore FSPI routing.
+static bool xptReadRaw(uint16_t* rx, uint16_t* ry, uint16_t* zout) {
+    pinMode(SPI_MOSI, INPUT);    // chip DOUT drives this line
+    pinMode(SPI_MISO, OUTPUT);   // we drive chip DIN here
+    pinMode(SPI_SCK, OUTPUT);
+    digitalWrite(SPI_SCK, LOW);
+
+    uint16_t z1 = xptXfer(0xB0);
+    if (zout) *zout = z1;
+    bool pressed = z1 > 60;
+    uint16_t x = 0, y = 0;
+    if (pressed) {
+        x = xptXfer(0x90);
+        y = xptXfer(0xD0);
+        pressed = xptXfer(0xB0) > 40;   // second Z read rejects release transients
+    }
+
+    // Hand the pins back to FSPI (SPI2). CRITICAL role restore:
+    //   pin 11 -> FSPI MOSI OUT, pin 12 -> FSPI MISO IN. Swapping these kills the bus.
+    esp_rom_gpio_connect_out_signal(SPI_SCK,  FSPICLK_OUT_IDX, false, false);
+    esp_rom_gpio_connect_out_signal(SPI_MOSI, FSPID_OUT_IDX,  false, false);
+    pinMode(SPI_MISO, INPUT);
+    esp_rom_gpio_connect_in_signal(SPI_MISO, FSPIQ_IN_IDX, false);
+
+    if (pressed) { *rx = x; *ry = y; }
+    return pressed;
+}
+#endif // RETIA_BADGE
+
 bool TouchInput::begin() {
     _instance = this;
 
+#ifdef RETIA_BADGE
+    pinMode(TOUCH_CS, OUTPUT);
+    digitalWrite(TOUCH_CS, HIGH);
+    pinMode(TOUCH_INT, INPUT_PULLUP);   // XPT2046 PENIRQ is open-drain, active low
+    uint16_t rx = 0, ry = 0, z = 0;
+    xptReadRaw(&rx, &ry, &z);           // one probe; also restores FSPI pin routing
+    Serial.printf("[TOUCH] XPT2046 bit-bang (badge) initialized (idle z=%u)\n", z);
+    return true;
+#else
     // GT911 INT pin
     pinMode(TOUCH_INT, INPUT);
 
@@ -27,10 +106,42 @@ bool TouchInput::begin() {
 
     Serial.println("[TOUCH] Touch input registered");
     return true;
+#endif // RETIA_BADGE
 }
 
 void TouchInput::update() {
+#ifdef RETIA_BADGE
+    uint16_t rx = 0, ry = 0, z = 0;
+    bool pressed = xptReadRaw(&rx, &ry, &z);
+    if (pressed) {
+        long mx = (long)(XPT_RAW_X_LEFT - (int)rx) * (TFT_WIDTH - 1) /
+                  (XPT_RAW_X_LEFT - XPT_RAW_X_RIGHT);
+        long my = (long)((int)ry - XPT_RAW_Y_TOP) * (TFT_HEIGHT - 1) /
+                  (XPT_RAW_Y_BOTTOM - XPT_RAW_Y_TOP);
+        if (mx < 0) mx = 0;
+        if (mx > TFT_WIDTH - 1)  mx = TFT_WIDTH - 1;
+        if (my < 0) my = 0;
+        if (my > TFT_HEIGHT - 1) my = TFT_HEIGHT - 1;
+        // Bench-tuned against the rotation-3 display: X is inverted vs the
+        // wadamesh rotation-1 calibration, but Y is NOT (inverting both put taps
+        // on the wrong vertical half — operator-confirmed).
+        _x = (int16_t)((TFT_WIDTH - 1) - mx);
+        _y = (int16_t)my;
+        _touched = true;
+    } else {
+        _touched = false;
+    }
+    // Diagnostic: log Z (pressure) every ~500ms REGARDLESS of press, so an
+    // absent tap and a mis-detected tap look different in the serial log.
+    static unsigned long dbg = 0;
+    if (millis() > dbg) {
+        dbg = millis() + 500;
+        Serial.printf("[RTOUCH] z=%u pressed=%d raw=(%u,%u) xy=(%d,%d)\n",
+                      z, (int)pressed, rx, ry, _x, _y);
+    }
+#else
     readGT911();
+#endif
 }
 
 bool TouchInput::readGT911() {
