@@ -15,12 +15,13 @@ TouchInput* TouchInput::_instance = nullptr;
 #include "esp_rom_gpio.h"
 #include "soc/gpio_sig_map.h"
 
-// Bench corner-tap calibration (raw XPT counts, landscape 320x240):
-//   raw X: left ~3850 -> right ~450 (inverted);  raw Y: top ~430 -> bottom ~3700
-static constexpr int XPT_RAW_X_LEFT   = 3850;
-static constexpr int XPT_RAW_X_RIGHT  = 450;
-static constexpr int XPT_RAW_Y_TOP    = 430;
-static constexpr int XPT_RAW_Y_BOTTOM = 3700;
+// Corner-tap calibration measured on THIS badge (rotation-3 display, 320x240):
+//   raw X: screen-left ~3775 -> screen-right ~480   (rx falls left->right)
+//   raw Y: screen-top  ~400  -> screen-bottom ~3580 (ry rises top->bottom)
+static constexpr int XPT_RAW_X_LEFT   = 3800;
+static constexpr int XPT_RAW_X_RIGHT  = 480;
+static constexpr int XPT_RAW_Y_TOP    = 400;
+static constexpr int XPT_RAW_Y_BOTTOM = 3580;
 
 // One reversed-role bit-banged 8-bit command + 16-bit response.
 static uint16_t xptXfer(uint8_t cmd) {
@@ -122,10 +123,10 @@ void TouchInput::update() {
         if (mx > TFT_WIDTH - 1)  mx = TFT_WIDTH - 1;
         if (my < 0) my = 0;
         if (my > TFT_HEIGHT - 1) my = TFT_HEIGHT - 1;
-        // Bench-tuned against the rotation-3 display: X is inverted vs the
-        // wadamesh rotation-1 calibration, but Y is NOT (inverting both put taps
-        // on the wrong vertical half — operator-confirmed).
-        _x = (int16_t)((TFT_WIDTH - 1) - mx);
+        // The calibration formula already yields screen coordinates directly for
+        // this rotation-3 panel (verified from four corner-tap raw captures), so
+        // neither axis is inverted here.
+        _x = (int16_t)mx;
         _y = (int16_t)my;
         _touched = true;
     } else {
