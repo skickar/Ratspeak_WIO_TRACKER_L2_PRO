@@ -6,7 +6,11 @@
 #include <vector>
 
 class ReticulumManager;
+#ifdef RETIA_BADGE
+#include "radio/SX1262.h"   // badge: SX1262 is a typedef (SX127x) — cannot be forward-declared
+#else
 class SX1262;
+#endif
 class UserConfig;
 class LXMFManager;
 class AnnounceManager;

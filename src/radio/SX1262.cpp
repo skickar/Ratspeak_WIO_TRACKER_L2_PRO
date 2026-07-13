@@ -6,6 +6,11 @@
 #include "SX1262.h"
 #include "config/BoardConfig.h"
 
+// On the Retia badge the radio is an RFM95W (SX127x, see SX127x.cpp). SX1262.h
+// aliases `SX1262` to `SX127x` under -DRETIA_BADGE, so this T-Deck-only SX1262
+// implementation must compile to nothing there.
+#ifndef RETIA_BADGE
+
 SX1262* SX1262::_instance = nullptr;
 
 namespace {
@@ -856,3 +861,5 @@ void SX1262::onReceive(void(*callback)(int)) {
 }
 
 uint8_t SX1262::random() { return readRegister(REG_RANDOM_GEN_6X); }
+
+#endif // !RETIA_BADGE

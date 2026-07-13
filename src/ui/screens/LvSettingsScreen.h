@@ -10,7 +10,11 @@
 #include <freertos/task.h>
 class FlashStore;
 class SDStore;
+#ifdef RETIA_BADGE
+#include "radio/SX1262.h"   // badge: SX1262 is a typedef (SX127x) — cannot be forward-declared
+#else
 class SX1262;
+#endif
 class AudioNotify;
 class Power;
 class WiFiInterface;
