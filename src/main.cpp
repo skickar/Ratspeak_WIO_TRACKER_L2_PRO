@@ -293,7 +293,10 @@ static bool announceWithName(bool silent = false) {
 }
 
 static void manualAnnounce() {
-    if (announceWithName()) Serial.println("[ANNOUNCE] Manual announce sent");
+    if (announceWithName()) {
+        Serial.println("[ANNOUNCE] Manual announce sent");
+        audio.playAnnounce();
+    }
 }
 
 // =============================================================================

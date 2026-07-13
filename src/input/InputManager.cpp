@@ -5,6 +5,10 @@ void InputManager::begin(Keyboard* kb, Trackball* tb, TouchInput* touch) {
     _kb = kb;
     _tb = tb;
     _touch = touch;
+#ifdef RETIA_BADGE
+    pinMode(BADGE_BTN_B, INPUT_PULLUP);      // Back / Esc
+    pinMode(BADGE_BTN_BOOT, INPUT_PULLUP);   // Announce (Ctrl+A hotkey)
+#endif
 }
 
 void InputManager::setTrackballSpeed(uint8_t speed) {
@@ -157,4 +161,37 @@ void InputManager::update() {
             }
         }
     }
+
+#ifdef RETIA_BADGE
+    // Badge hardware buttons beyond the d-pad + A(click):
+    //   B (GPIO7)    -> Back / Esc (character 0x1B)
+    //   BOOT (GPIO0) -> Announce   (Ctrl+A hotkey)
+    // Edge-detected on press with a short debounce; injected as KeyEvents so the
+    // existing dispatch (screen handleKey / hotkeys / LVGL) handles them.
+    {
+        unsigned long now = millis();
+        bool bDown = (digitalRead(BADGE_BTN_B) == LOW);
+        if (bDown && !_bPrev && (now - _bLastMs > 120)) {
+            _bLastMs = now;
+            _keyEvent = {};
+            _keyEvent.character = 0x1B;   // Esc / Back
+            _hasKey = true;
+            _activity = true;
+            _strongActivity = true;
+        }
+        _bPrev = bDown;
+
+        bool bootDown = (digitalRead(BADGE_BTN_BOOT) == LOW);
+        if (bootDown && !_bootPrev && (now - _bootLastMs > 250)) {
+            _bootLastMs = now;
+            _keyEvent = {};
+            _keyEvent.ctrl = true;
+            _keyEvent.character = 'a';    // Ctrl+A hotkey -> Announce
+            _hasKey = true;
+            _activity = true;
+            _strongActivity = true;
+        }
+        _bootPrev = bootDown;
+    }
+#endif
 }

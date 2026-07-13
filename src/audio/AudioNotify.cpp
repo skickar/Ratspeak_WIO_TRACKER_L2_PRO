@@ -7,6 +7,71 @@
 #define AUDIO_SAMPLE_RATE  16000
 #define I2S_PORT           I2S_NUM_0
 
+#ifdef RETIA_BADGE
+// =============================================================================
+// Retia badge: piezo buzzer on GPIO9 ("MIDI SPEAKER"). The piezo is loudest
+// near its ~4 kHz resonance, so notification chimes are pitched into 3-5 kHz.
+// Square-wave tones via the Arduino tone()/noTone() (LEDC-backed) API.
+// =============================================================================
+void AudioNotify::begin() {
+    pinMode(BADGE_BUZZER_PIN, OUTPUT);
+    digitalWrite(BADGE_BUZZER_PIN, LOW);
+    _i2sReady = true;   // reused as "buzzer ready"
+    Serial.println("[AUDIO] Piezo buzzer (badge) ready on GPIO9");
+}
+
+void AudioNotify::end() {
+    noTone(BADGE_BUZZER_PIN);
+    _i2sReady = false;
+}
+
+void AudioNotify::writeTone(uint16_t freq, uint16_t durationMs) {
+    if (!_enabled) return;
+    if (freq == 0) { writeSilence(durationMs); return; }
+    tone(BADGE_BUZZER_PIN, freq);
+    delay(durationMs);
+    noTone(BADGE_BUZZER_PIN);
+}
+
+void AudioNotify::writeSilence(uint16_t durationMs) {
+    noTone(BADGE_BUZZER_PIN);
+    if (durationMs) delay(durationMs);
+}
+
+void AudioNotify::playBoot() {                 // rising 3-note startup chime
+    if (!_enabled) return;
+    writeTone(3200, 70); writeSilence(20);
+    writeTone(4000, 70); writeSilence(20);
+    writeTone(4600, 110);
+}
+
+void AudioNotify::playMessage() {              // two bright chirps — new message
+    if (!_enabled) return;
+    writeTone(3800, 45); writeSilence(35); writeTone(4300, 60);
+}
+
+void AudioNotify::playAnnounce() {             // quick ascending blip — announced
+    if (!_enabled) return;
+    writeTone(4000, 35); writeSilence(25); writeTone(4500, 45);
+}
+
+void AudioNotify::playError() {                // descending buzzes — error
+    if (!_enabled) return;
+    writeTone(2600, 90); writeSilence(45);
+    writeTone(2000, 90); writeSilence(45);
+    writeTone(1500, 130);
+}
+
+void AudioNotify::requestMessage() { if (_enabled) _messagePending = true; }
+
+void AudioNotify::loop() {
+    if (!_messagePending) return;
+    _messagePending = false;
+    playMessage();
+}
+
+#else
+
 void AudioNotify::begin() {
     i2s_config_t i2s_config = {};
     i2s_config.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
@@ -257,3 +322,5 @@ void AudioNotify::playBoot() {
 
     free(buf);
 }
+
+#endif // RETIA_BADGE

@@ -55,4 +55,12 @@ private:
     // Touch polling throttle
     unsigned long _lastTouchPoll = 0;
     static constexpr unsigned long TOUCH_POLL_MS = 20;  // ~50Hz
+
+#ifdef RETIA_BADGE
+    // Badge B (Back/Esc) and BOOT (Announce) buttons — edge-detected + debounced.
+    bool _bPrev = false;
+    bool _bootPrev = false;
+    unsigned long _bLastMs = 0;
+    unsigned long _bootLastMs = 0;
+#endif
 };
