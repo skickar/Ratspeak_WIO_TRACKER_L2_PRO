@@ -16,11 +16,21 @@ bool Trackball::begin() {
     pinMode(TBALL_CLICK, INPUT_PULLUP);
 
     // Attach interrupts for movement detection
+#ifdef RETIA_BADGE
+    // Badge d-pad: each button is wired straight to its labelled GPIO, so map
+    // pin->direction directly (no trackball rotation swap). One press = one step.
+    attachInterrupt(digitalPinToInterrupt(TBALL_UP), isrUp, FALLING);
+    attachInterrupt(digitalPinToInterrupt(TBALL_DOWN), isrDown, FALLING);
+    attachInterrupt(digitalPinToInterrupt(TBALL_LEFT), isrLeft, FALLING);
+    attachInterrupt(digitalPinToInterrupt(TBALL_RIGHT), isrRight, FALLING);
+    attachInterrupt(digitalPinToInterrupt(TBALL_CLICK), isrClick, FALLING);
+#else
     attachInterrupt(digitalPinToInterrupt(TBALL_UP), isrUp, FALLING);
     attachInterrupt(digitalPinToInterrupt(TBALL_DOWN), isrRight, FALLING);   // Physical down pin = rightward
     attachInterrupt(digitalPinToInterrupt(TBALL_LEFT), isrLeft, FALLING);
     attachInterrupt(digitalPinToInterrupt(TBALL_RIGHT), isrDown, FALLING);   // Physical right pin = downward
     attachInterrupt(digitalPinToInterrupt(TBALL_CLICK), isrClick, FALLING);
+#endif
 
     Serial.println("[TRACKBALL] Initialized");
     return true;
