@@ -75,7 +75,7 @@ void LvNameInputScreen::createUI(lv_obj_t* parent) {
                                 Theme::ACCENT, 260, LV_TEXT_ALIGN_CENTER,
                                 LV_LABEL_LONG_DOT);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 30);
-    makeLine(parent, 58);
+    lv_obj_t* line = makeLine(parent, 58);
 
     lv_obj_t* prompt = makeLabel(parent,
         "Choose the name other operators see on announces.",
@@ -113,6 +113,31 @@ void LvNameInputScreen::createUI(lv_obj_t* parent) {
     snprintf(verBuf, sizeof(verBuf), "v%s", RSDECK_VERSION_STRING);
     lv_label_set_text(ver, verBuf);
     lv_obj_align(ver, LV_ALIGN_BOTTOM_MID, 0, -10);
+
+#ifdef RETIA_BADGE
+    // The badge has no physical keyboard: add a touch on-screen keyboard linked
+    // to the textarea. Reposition the field above it and hide the elements that
+    // would sit under the keyboard.
+    lv_obj_align(_textarea, LV_ALIGN_TOP_MID, 0, 66);
+    if (line) lv_obj_add_flag(line, LV_OBJ_FLAG_HIDDEN);
+    if (prompt) lv_obj_add_flag(prompt, LV_OBJ_FLAG_HIDDEN);
+    if (note) lv_obj_add_flag(note, LV_OBJ_FLAG_HIDDEN);
+    if (_doneButton) lv_obj_add_flag(_doneButton, LV_OBJ_FLAG_HIDDEN);
+    if (ver) lv_obj_add_flag(ver, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t* kb = lv_keyboard_create(parent);
+    lv_obj_set_size(kb, Theme::SCREEN_W, 128);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+    lv_keyboard_set_textarea(kb, _textarea);
+    // The keyboard's checkmark (READY) or close (CANCEL) confirms the name.
+    auto kbDone = [](lv_event_t* e) {
+        auto* self = static_cast<LvNameInputScreen*>(lv_event_get_user_data(e));
+        if (self) self->submit(false);
+    };
+    lv_obj_add_event_cb(kb, kbDone, LV_EVENT_READY, this);
+    lv_obj_add_event_cb(kb, kbDone, LV_EVENT_CANCEL, this);
+#endif
 }
 
 void LvNameInputScreen::submit(bool enforceEnterGuard) {

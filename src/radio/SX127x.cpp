@@ -162,6 +162,13 @@ bool SX127x::begin(uint32_t frequency) {
     Serial.printf("[SX127x] begin OK: %lu Hz SF%d BW%lu CR4/%d\n",
                   (unsigned long)_frequency, _sf,
                   (unsigned long)getSignalBandwidth(), _crDenom);
+    // One-shot RX modem-config dump for debugging decode failures.
+    // MC1(0x1d)=BW[7:4]|CR[3:1]|implicitHdr[0]; MC2(0x1e)=SF[7:4]|CRCon[2];
+    // MC3(0x26)=LDRO[3]|AGC[2]; sync(0x39); preamble(0x20/0x21).
+    Serial.printf("[SX127x] REGS: MC1=0x%02X MC2=0x%02X MC3=0x%02X sync=0x%02X preamb=0x%02X%02X invIQ=0x%02X/0x%02X\n",
+                  readRegister(0x1d), readRegister(0x1e), readRegister(0x26),
+                  readRegister(0x39), readRegister(0x20), readRegister(0x21),
+                  readRegister(0x33), readRegister(0x3b));
     return true;
 }
 
@@ -246,6 +253,9 @@ void SX127x::receive(int size) {
     } else {
         explicitHeaderMode();
     }
+    // Clear any stale IRQ flags so DIO0 starts low and the next RxDone produces a
+    // clean rising edge for the ISR.
+    writeRegister(REG_IRQ_FLAGS_7X, 0xFF);
     packetAvailable = false;
     writeRegister(REG_OP_MODE_7X, MODE_LONG_RANGE_MODE_7X | MODE_RX_CONTINUOUS_7X);
 }
@@ -499,5 +509,8 @@ void IRAM_ATTR SX127x::onDio0Rise() {
     // Runs in ISR context — NO SPI (shared bus would deadlock vs the display).
     // Ignore the TxDone edge during transmit; parsePacket() reads the FIFO from
     // loop context once packetAvailable is seen.
-    if (_instance && !_instance->_txActive) _instance->packetAvailable = true;
+    if (_instance) {
+        _instance->isrCount++;
+        if (!_instance->_txActive) _instance->packetAvailable = true;
+    }
 }

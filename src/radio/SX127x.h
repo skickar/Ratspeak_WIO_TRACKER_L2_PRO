@@ -152,4 +152,6 @@ private:
 public:
     // Set by the DIO0 (RxDone) ISR; polled by LoRaInterface::loop().
     volatile bool packetAvailable = false;
+    // Diagnostic: count of DIO0 edges seen by the ISR (RX debugging).
+    volatile uint32_t isrCount = 0;
 };

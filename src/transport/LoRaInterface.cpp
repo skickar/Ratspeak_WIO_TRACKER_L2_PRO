@@ -135,6 +135,37 @@ void LoRaInterface::loop() {
     if (!_online || !_radio) return;
     refreshRadioTiming();
 
+#ifdef RETIA_BADGE
+    // Badge RX diagnostic + backstop: the SX127x DIO0 interrupt should set
+    // packetAvailable, but poll RegIrqFlags for RxDone (bit 6) as a fallback so
+    // RX still works if the edge is missed, and log ISR/flag state periodically.
+    {
+        static unsigned long lastPoll = 0, lastLog = 0, lastSig = 0;
+        if (millis() - lastPoll >= 25) {
+            lastPoll = millis();
+            uint16_t f = _radio->getIrqFlags();
+            if (f & 0x40) _radio->packetAvailable = true;   // RxDone
+            // Log immediately on ANY reception activity so brief packets aren't
+            // missed between the 3s heartbeats. mstat bit0=detect,1=sync,2=rxon,3=hdrvalid.
+            uint8_t ms = _radio->readRegister(0x18);
+            if (((ms & 0x0B) || (f & 0x7F)) && millis() - lastSig > 150) {
+                lastSig = millis();
+                Serial.printf("[RXSIG] rssi=%d mstat=0x%02X irq=0x%04X isr=%lu\n",
+                              _radio->currentRssi(), ms, f, (unsigned long)_radio->isrCount);
+            }
+            if (millis() - lastLog >= 3000) {
+                lastLog = millis();
+                // opmode (0x01) confirms RX_CONTINUOUS; modem-stat (0x18) low bits =
+                // SignalDetect/SignalSync/RxOngoing/HeaderValid — proves RF energy.
+                Serial.printf("[RXPOLL] irq=0x%04X isr=%lu avail=%d rssi=%d opmode=0x%02X mstat=0x%02X\n",
+                              f, (unsigned long)_radio->isrCount,
+                              (int)_radio->packetAvailable, _radio->currentRssi(),
+                              _radio->getStatus(), _radio->readRegister(0x18));
+            }
+        }
+    }
+#endif
+
     // Handle async TX completion
     if (_txPending) {
         if (!_radio->isTxBusy()) {
