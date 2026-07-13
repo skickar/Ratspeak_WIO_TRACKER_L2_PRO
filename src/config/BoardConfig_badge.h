@@ -37,11 +37,13 @@
 #define LORA_TCXO_VOLTAGE       0x00
 #define LORA_USE_DCDC_REGULATOR false
 #define LORA_OCP_TUNED          0x00
-#define LORA_DEFAULT_FREQ       915000000
-#define LORA_DEFAULT_BW         250000   // Long Fast preset
-#define LORA_DEFAULT_SF         11
-#define LORA_DEFAULT_CR         5
-#define LORA_DEFAULT_TX_POWER   20       // RFM95W PA_BOOST practical max
+// Operator "house channel" — matches the fleet's RNodes so the badge
+// interoperates out of the box (SIGINT.md / [[Nickles]] RNodeInterface).
+#define LORA_DEFAULT_FREQ       914875000
+#define LORA_DEFAULT_BW         125000
+#define LORA_DEFAULT_SF         7
+#define LORA_DEFAULT_CR         8
+#define LORA_DEFAULT_TX_POWER   17       // homebrew RNode model caps at 17 dBm
 #define LORA_DEFAULT_PREAMBLE   18
 
 // --- Shared SPI Bus (display + LoRa + SD + touch) ---
