@@ -4,7 +4,7 @@
 // Double-buffered 10-line strips in PSRAM for DMA flush
 static lv_color_t* s_buf1 = nullptr;
 static lv_color_t* s_buf2 = nullptr;
-static LGFX_TDeck* s_gfx = nullptr;
+static LGFX_Panel* s_gfx = nullptr;
 
 static void lvgl_flush_cb(lv_disp_drv_t* drv, const lv_area_t* area, lv_color_t* color_p) {
     uint32_t w = area->x2 - area->x1 + 1;

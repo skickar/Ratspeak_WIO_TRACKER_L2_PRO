@@ -1,5 +1,11 @@
 #pragma once
 
+// Board selector. Define -DRETIA_BADGE for the Retia DEF CON badge; the default
+// (no flag) is the LilyGo T-Deck Plus that upstream rsDeck targets.
+#ifdef RETIA_BADGE
+#include "BoardConfig_badge.h"
+#else
+
 // =============================================================================
 // rsDeck — LilyGo T-Deck Plus Pin Definitions
 // =============================================================================
@@ -86,3 +92,5 @@
 // --- Hardware Constants ---
 #define MAX_PACKET_SIZE     255
 #define SPI_FREQUENCY       8000000   // 8 MHz SPI clock for SX1262
+
+#endif // RETIA_BADGE

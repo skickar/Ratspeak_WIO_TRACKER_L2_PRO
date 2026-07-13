@@ -1,5 +1,13 @@
 #pragma once
 
+// On the Retia badge the radio is an RFM95W (SX127x), not the T-Deck's SX1262.
+// SX127x presents this same public API, so alias it in and the whole Reticulum
+// stack (LoRaInterface, ReticulumManager, settings UI) compiles unchanged.
+#ifdef RETIA_BADGE
+#include "SX127x.h"
+typedef SX127x SX1262;
+#else
+
 // =============================================================================
 // SX1262 LoRa Radio Driver — Direct port from Ratputer
 // Pin assignments come from BoardConfig.h (T-Deck Plus pins)
@@ -159,3 +167,5 @@ public:
     // Interrupt-driven RX availability flag (set by DIO1 ISR)
     volatile bool packetAvailable = false;
 };
+
+#endif // RETIA_BADGE

@@ -1,0 +1,12 @@
+# Retia DEF CON badge — 8 MB flash, single standalone-messenger app.
+# The badge already runs a separate RNode/Reticulum firmware; this image is the
+# rsDeck *Standalone* LXMF messenger only (no dual-boot launcher — the badge has
+# its own SD-card launcher). littlefs holds identity/contacts/messages/config.
+# Keep the bootloader header in DIO mode when building a merged factory image
+# (badge quirk: a QIO header boot-loops at ROM stage).
+# Name,     Type, SubType,  Offset,   Size,     Flags
+nvs,        data, nvs,      0x9000,   0x5000,
+otadata,    data, ota,      0xe000,   0x2000,
+app0,       app,  ota_0,    0x10000,  0x3F0000,
+littlefs,   data, spiffs,   0x400000, 0x3F0000,
+coredump,   data, coredump, 0x7F0000, 0x10000,

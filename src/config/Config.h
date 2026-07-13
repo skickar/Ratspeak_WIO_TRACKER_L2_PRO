@@ -11,9 +11,6 @@
 
 // --- Feature Flags ---
 #define HAS_DISPLAY     true
-#define HAS_KEYBOARD    true
-#define HAS_TOUCH       true
-#define HAS_TRACKBALL   true
 #define HAS_LORA        true
 #define HAS_WIFI        true
 // TODO(BLE): Revisit as a dedicated Ratspeak BLE Peer transport based on the
@@ -24,8 +21,23 @@
 #endif
 #define HAS_BLE         RSDECK_EXPERIMENTAL_BLE
 #define HAS_SD          true
+
+#ifdef RETIA_BADGE
+// Retia DEF CON badge: d-pad + A/B buttons (mapped onto the trackball HAL),
+// XPT2046 resistive touch on crossed SPI lines (deferred), a piezo buzzer
+// instead of the ES7210 I2S codec, and no GPS. See BoardConfig_badge.h.
+#define HAS_KEYBOARD    false
+#define HAS_TOUCH       false
+#define HAS_TRACKBALL   true
+#define HAS_AUDIO       false
+#define HAS_GPS         false
+#else
+#define HAS_KEYBOARD    true
+#define HAS_TOUCH       true
+#define HAS_TRACKBALL   true
 #define HAS_AUDIO       true
 #define HAS_GPS         true    // UBlox MIA-M10Q UART GPS
+#endif
 
 // --- WiFi Defaults ---
 #define WIFI_AP_PORT        4242
