@@ -18,8 +18,15 @@ void InputManager::setTrackballSpeed(uint8_t speed) {
 }
 
 int8_t InputManager::trackballThreshold() const {
+#ifdef RETIA_BADGE
+    // The badge d-pad emits ONE pulse per press (not a pulse train like a real
+    // trackball), so require just one to navigate — otherwise a light press
+    // doesn't reach the threshold and only hard/bouncy presses register.
+    return 1;
+#else
     static const int8_t thresholds[] = {5, 4, 3, 2, 1};
     return thresholds[_trackballSpeed - 1];
+#endif
 }
 
 unsigned long InputManager::trackballRateMs() const {

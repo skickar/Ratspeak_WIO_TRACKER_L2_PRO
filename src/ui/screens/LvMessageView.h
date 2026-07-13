@@ -5,6 +5,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include <map>
 
 class LXMFManager;
 class AnnounceManager;
@@ -50,6 +51,10 @@ private:
     BackCallback _onBack;
     std::string _peerHex;
     std::string _inputText;
+    // Unsent draft per conversation (keyed by peer hex) — survives leaving the
+    // chat or a refresh, so an accidental back-out or an incoming message does
+    // not discard what was being typed.
+    std::map<std::string, std::string> _drafts;
     int _lastMsgCount = -1;
     int _knownTotalCount = -1;
     unsigned long _lastRefreshMs = 0;

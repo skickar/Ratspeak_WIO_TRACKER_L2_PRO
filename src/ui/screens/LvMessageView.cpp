@@ -396,7 +396,11 @@ void LvMessageView::onEnter() {
     _lastMsgCount = -1;
     _knownTotalCount = -1;
     _lastRefreshMs = 0;
-    _inputText.clear();
+    // Restore any unsent draft for this conversation (empty if none).
+    {
+        auto it = _drafts.find(_peerHex);
+        _inputText = (it != _drafts.end()) ? it->second : std::string();
+    }
     hideSendModeMenu();
 
     if (_textarea) {
@@ -424,6 +428,11 @@ void LvMessageView::onExit() {
     if (_lxmf) _lxmf->setStatusCallback(nullptr);
     _markReadPending = false;
     hideSendModeMenu();
+    // Preserve the unsent draft for this conversation instead of discarding it.
+    if (!_peerHex.empty()) {
+        if (!_inputText.empty()) _drafts[_peerHex] = _inputText;
+        else _drafts.erase(_peerHex);
+    }
     _inputText.clear();
     _cachedMsgs.clear();
     _statusLabels.clear();
@@ -769,6 +778,7 @@ void LvMessageView::sendCurrentMessage(bool viaLink) {
 
     unsigned long composerStartMs = millis();
     _inputText.clear();
+    _drafts.erase(_peerHex);   // sent -> drop the saved draft
     updateComposerState();
     _cachedMsgs.clear();  // Force fresh load in rebuildMessages
     _knownTotalCount = -1;
