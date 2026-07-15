@@ -2,6 +2,24 @@
 #include "util/PerfTrace.h"
 
 bool FlashStore::begin() {
+#ifdef RETIA_LAUNCHER_GUEST
+    // Launcher guest: mount ONLY a dedicated 'rsdeck' data partition (if the
+    // launcher's shared table provides one) and NEVER format. Touching the
+    // shared spiffs/mcfs partitions would wipe another guest's settings. If no
+    // dedicated partition exists, run FS-less: identity persists via NVS and
+    // messages/contacts via the SD card.
+    bool mounted = false;
+    if (LittleFS.begin(false, "/littlefs", 10, "rsdeck")) {
+        Serial.println("[FLASH] Guest LittleFS mounted on 'rsdeck' partition");
+        mounted = true;
+    }
+    if (!mounted) {
+        Serial.println("[FLASH] Launcher guest: no 'rsdeck' partition; running FS-less (NVS + SD persistence)");
+        _ready = false;
+        return false;
+    }
+    _ready = true;
+#else
     // Legacy standalone builds label this partition "littlefs"; bmorcelli/Launcher
     // labels the equivalent partition "spiffs". Try ours first, fall back.
     const char* labels[] = { "littlefs", "spiffs" };
@@ -28,6 +46,7 @@ bool FlashStore::begin() {
         }
     }
     _ready = true;
+#endif
 
     ensureDir("/identity");
     ensureDir("/transport");
@@ -157,6 +176,13 @@ String FlashStore::readString(const char* path) {
 }
 
 bool FlashStore::format() {
+#ifdef RETIA_LAUNCHER_GUEST
+    // Never format flash as a launcher guest — LittleFS.format() with no owned
+    // partition mounted would erase whichever shared spiffs partition ESP-IDF
+    // resolves by default, wiping another guest.
+    Serial.println("[FLASH] format() ignored (launcher guest is FS-less)");
+    return false;
+#else
     Serial.println("[FLASH] Formatting LittleFS...");
     LittleFS.end();
     bool ok = LittleFS.format();
@@ -164,4 +190,5 @@ bool FlashStore::format() {
         ok = begin();
     }
     return ok;
+#endif
 }
