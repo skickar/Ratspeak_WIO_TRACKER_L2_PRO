@@ -15,13 +15,14 @@ TouchInput* TouchInput::_instance = nullptr;
 #include "esp_rom_gpio.h"
 #include "soc/gpio_sig_map.h"
 
-// Corner-tap calibration measured on THIS badge (rotation-3 display, 320x240):
-//   raw X: screen-left ~3775 -> screen-right ~480   (rx falls left->right)
-//   raw Y: screen-top  ~400  -> screen-bottom ~3580 (ry rises top->bottom)
-static constexpr int XPT_RAW_X_LEFT   = 3800;
-static constexpr int XPT_RAW_X_RIGHT  = 480;
-static constexpr int XPT_RAW_Y_TOP    = 400;
-static constexpr int XPT_RAW_Y_BOTTOM = 3580;
+// Corner-tap calibration (rotation-3 display, 320x240), measured from stylus
+// taps at all four corners. rx falls left->right, ry rises top->bottom.
+// (Resistive panels vary a little between units; a per-device calibration flow
+// could refine this further.)
+static constexpr int XPT_RAW_X_LEFT   = 3874;
+static constexpr int XPT_RAW_X_RIGHT  = 421;
+static constexpr int XPT_RAW_Y_TOP    = 318;
+static constexpr int XPT_RAW_Y_BOTTOM = 3791;
 
 // One reversed-role bit-banged 8-bit command + 16-bit response.
 static uint16_t xptXfer(uint8_t cmd) {
