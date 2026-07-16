@@ -1,5 +1,6 @@
 #include "UserConfig.h"
 #include "config/BoardConfig.h"
+#include <Preferences.h>
 
 namespace {
 bool validLoRaFrequency(uint32_t freq) {
@@ -273,7 +274,19 @@ bool UserConfig::load(SDStore& sd, FlashStore& flash) {
         }
     }
 
-    if (!flashOk) Serial.println("[CONFIG] No saved config, using defaults");
+    // NVS fallback — used when flash is FS-less (launcher guest) or SD absent.
+    if (!flashOk) {
+        Preferences prefs;
+        if (prefs.begin("rsdeck_cfg", true)) {
+            String nvsJson = prefs.getString("cfg", "");
+            prefs.end();
+            if (!nvsJson.isEmpty() && parseJson(nvsJson)) {
+                Serial.println("[CONFIG] Loaded config from NVS");
+                return true;
+            }
+        }
+        Serial.println("[CONFIG] No saved config, using defaults");
+    }
     return flashOk;
 }
 
@@ -296,6 +309,20 @@ bool UserConfig::save(SDStore& sd, FlashStore& flash) {
     if (flash.writeString(PATH_USER_CONFIG, json)) {
         Serial.println("[CONFIG] Saved to flash");
         ok = true;
+    }
+
+    // NVS fallback — always available. Ensures config (including the first-boot
+    // display name) persists when flash is FS-less (launcher guest) or the SD is
+    // unavailable, so setup can complete and settings survive a reboot.
+    if (!ok) {
+        Preferences prefs;
+        if (prefs.begin("rsdeck_cfg", false)) {
+            if (prefs.putString("cfg", json) > 0) {
+                Serial.println("[CONFIG] Saved to NVS");
+                ok = true;
+            }
+            prefs.end();
+        }
     }
 
     return ok;
