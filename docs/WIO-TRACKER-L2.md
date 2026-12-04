@@ -27,6 +27,20 @@ the T-Deck and badge builds are unchanged in behaviour.
 
 ---
 
+## Before you flash
+
+- **It transmits.** The defaults are 914.875 MHz, 125 kHz, SF7, CR 4/8 and
+  17 dBm, and the first announce goes out a few seconds after first-run setup,
+  before Settings is reachable. That frequency is inside the 902–928 MHz band
+  used for LoRa in the US and Canada. Check what your country allows. If it
+  does not allow this, change `LORA_DEFAULT_FREQ` and the lines below it in
+  `src/config/BoardConfig_wio_l2.h` and build your own image.
+- Fit the LoRa antenna before you power the board.
+- Flashing **erases the Meshtastic firmware** the L2 ships with. Save the
+  device's flash first, as shown below.
+
+---
+
 ## Image — `dist/rsdeck-wio-tracker-l2.factory.bin`
 
 A complete factory image (bootloader + 16 MB partition table + app), built with
@@ -84,7 +98,7 @@ The L2 has a touchscreen and two buttons, and no keyboard or trackball.
 | Drag up/down | Scroll a list |
 | Swipe left / right | Left / right arrow key: change the setting being edited, or switch tabs |
 | **USER** button, short press | Back / Esc |
-| **USER** button, hold 1.2 s | Long-press: "hold to confirm" in Setup; otherwise screen off |
+| **USER** button, hold 1.2 s | Long-press: "hold to confirm" in Settings; otherwise screen off |
 | **WAKE** button | Screen off / on |
 
 Editing a setting: tap the row, swipe left or right to change the value, tap
@@ -115,7 +129,7 @@ Meshtastic device-ui's `LGFX_WIO_TRACKER_L2.h`, and the Seeed wiki pin table.
 None of them has been measured.
 
 Radio defaults are the same house channel as the badge build
-(914.875 MHz, 125 kHz, SF7, CR 4/8, 17 dBm), changeable in Setup.
+(914.875 MHz, 125 kHz, SF7, CR 4/8, 17 dBm), changeable in Settings.
 
 ---
 
@@ -138,7 +152,7 @@ Watch the serial log (115200 baud) on the first boot and check, in order:
 ## Known gaps
 
 - **Text settings cannot be typed.** WiFi SSID and password, TCP host and the
-  other text fields in Setup expect a keyboard. The on-screen keyboard is only
+  other text fields in Settings expect a keyboard. The on-screen keyboard is only
   wired into the name screen and the message composer (as on the badge).
 - **Long-press actions on list rows** (remove a contact, delete a conversation)
   need a row focused with arrow keys first, which touch cannot do.
