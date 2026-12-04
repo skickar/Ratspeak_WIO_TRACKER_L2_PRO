@@ -86,8 +86,8 @@ bool TouchInput::begin() {
     Serial.printf("[TOUCH] XPT2046 bit-bang (badge) initialized (idle z=%u)\n", z);
     return true;
 #else
-    // GT911 INT pin
-    pinMode(TOUCH_INT, INPUT);
+    // GT911 INT pin (on the Wio Tracker L2 it is on the I/O expander, not a GPIO)
+    if (TOUCH_INT >= 0) pinMode(TOUCH_INT, INPUT);
 
     // Try GT911 at both possible addresses
     Wire.beginTransmission(TOUCH_I2C_ADDR_1);
@@ -192,16 +192,42 @@ bool TouchInput::readGT911() {
     }
 
     uint8_t trackId = Wire.read();
-    _y = Wire.read() | (Wire.read() << 8);
-    _x = Wire.read() | (Wire.read() << 8);
-    Wire.read() | (Wire.read() << 8); // size (unused)
-
-    _y = TFT_HEIGHT - 1 - _y;
+    (void)trackId;
+    // GT911 point record: X low, X high, Y low, Y high, size low, size high.
+    uint8_t xl = Wire.read(), xh = Wire.read();
+    uint8_t yl = Wire.read(), yh = Wire.read();
+    Wire.read(); Wire.read();  // size (unused)
+    int16_t gtX = (int16_t)(xl | (xh << 8));
+    int16_t gtY = (int16_t)(yl | (yh << 8));
     _touched = true;
+
+#ifdef WIO_TRACKER_L2
+    // The L2's GT911 reports the panel's native portrait frame (X 0..239,
+    // Y 0..319). Landscape with the USB-C side as mounted: screen X runs
+    // against GT911 Y, screen Y runs along GT911 X. This is the same geometry
+    // LovyanGFX derives for the stock firmware (panel offset_rotation 1, touch
+    // offset_rotation 2). If taps land mirrored through the screen centre,
+    // define WIO_L2_TOUCH_ROTATE_180.
+#ifdef WIO_L2_TOUCH_ROTATE_180
+    _x = gtY;
+    _y = (TFT_HEIGHT - 1) - gtX;
+#else
+    _x = (TFT_WIDTH - 1) - gtY;
+    _y = gtX;
+#endif
+#ifdef WIO_L2_TOUCH_DEBUG
+    Serial.printf("[TOUCH] gt=(%d,%d) -> xy=(%d,%d)\n", gtX, gtY, _x, _y);
+#endif
+#else
+    // T-Deck Plus: the touch panel is rotated against the display.
+    _y = gtX;
+    _x = gtY;
+    _y = TFT_HEIGHT - 1 - _y;
 
     // Remap touchpad coordinates to display bounds
     _x = (_x - TOUCH_X_MIN) * (TFT_WIDTH - 1) / (TOUCH_X_MAX - TOUCH_X_MIN);
     _y = (_y - TOUCH_Y_MIN) * (TFT_HEIGHT - 1) / (TOUCH_Y_MAX - TOUCH_Y_MIN);
+#endif
 
     if (_x < 0) _x = 0;
     if (_x >= TFT_WIDTH) _x = TFT_WIDTH - 1;

@@ -61,7 +61,12 @@ private:
     bool _baudDetected = false;
     int _baudAttemptIdx = 0;
     unsigned long _baudAttemptStart = 0;
+#ifdef WIO_TRACKER_L2
+    // Quectel L76K: 9600 baud out of the box, so try that first.
+    static constexpr uint32_t BAUD_RATES[] = {9600, 115200, 38400};
+#else
     static constexpr uint32_t BAUD_RATES[] = {38400, 115200, 9600};
+#endif
     static constexpr int BAUD_RATE_COUNT = 3;
     static constexpr unsigned long BAUD_DETECT_TIMEOUT_MS = 3000;
 

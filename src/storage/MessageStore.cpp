@@ -243,7 +243,7 @@ void MessageStore::migrateTruncatedDirs() {
     if (_externalStorageEnabled && _sd && _sd->isReady()) {
         migrateInDir(
             [this](const char* p) { return _sd->openDir(p); },
-            [](const char* a, const char* b) { return SD.rename(a, b); },
+            [](const char* a, const char* b) { return RS_SD.rename(a, b); },
             [this](const char* p) { return _sd->readString(p); },
             SD_PATH_MESSAGES
         );

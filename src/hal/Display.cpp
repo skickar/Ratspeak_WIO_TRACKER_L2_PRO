@@ -1,5 +1,8 @@
 #include "Display.h"
 #include <lvgl.h>
+#ifdef WIO_TRACKER_L2
+#include "hal/IOExpander.h"
+#endif
 
 // Double-buffered 10-line strips in PSRAM for DMA flush
 static lv_color_t* s_buf1 = nullptr;
@@ -18,17 +21,22 @@ static void lvgl_flush_cb(lv_disp_drv_t* drv, const lv_area_t* area, lv_color_t*
 }
 
 bool Display::begin() {
+#ifdef WIO_TRACKER_L2
+    IOExpander::waitLcdReady();   // panel needs its post-reset settling time
+#endif
     _gfx.init();
-#ifdef RETIA_BADGE
+#if defined(RETIA_BADGE)
     _gfx.setRotation(3);  // Badge ILI9341 is mounted 180° vs the T-Deck panel
+#elif defined(WIO_TRACKER_L2)
+    _gfx.setRotation(0);  // Landscape comes from the panel's offset_rotation
 #else
     _gfx.setRotation(1);  // Landscape: 320x240
 #endif
     _gfx.setBrightness(0);
     _gfx.fillScreen(TFT_BLACK);
 
-    Serial.printf("[DISPLAY] Initialized: %dx%d (rotation=1, LovyanGFX direct)\n",
-                  _gfx.width(), _gfx.height());
+    Serial.printf("[DISPLAY] Initialized: %dx%d (rotation=%d, LovyanGFX direct)\n",
+                  _gfx.width(), _gfx.height(), (int)_gfx.getRotation());
 
     return true;
 }

@@ -1,3 +1,9 @@
+> **This repository is the Seeed Wio Tracker L2 / L2 Pro port of rsDeck.**
+> Build it with `pio run -e wio_tracker_l2`. Flashing, controls, what has been
+> tested and the known gaps are in
+> [docs/WIO-TRACKER-L2.md](docs/WIO-TRACKER-L2.md). The rest of this page is
+> the upstream rsDeck README for the LilyGo T-Deck Plus.
+
 <div align="center">
 
 # [rsDeck](https://ratspeak.org/)

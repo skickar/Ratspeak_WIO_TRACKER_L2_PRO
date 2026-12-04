@@ -31,6 +31,14 @@
 #define HAS_TRACKBALL   true
 #define HAS_AUDIO       false
 #define HAS_GPS         false
+#elif defined(WIO_TRACKER_L2)
+// Seeed Wio Tracker L2 / L2 Pro: GT911 touchscreen plus two buttons (no
+// keyboard, no trackball), ES8311 I2S codec, L76K GNSS. See BoardConfig_wio_l2.h.
+#define HAS_KEYBOARD    false
+#define HAS_TOUCH       true
+#define HAS_TRACKBALL   false
+#define HAS_AUDIO       true
+#define HAS_GPS         true    // Quectel L76K UART GNSS
 #else
 #define HAS_KEYBOARD    true
 #define HAS_TOUCH       true

@@ -1,6 +1,11 @@
 #include "Power.h"
 #include "hal/Display.h"
 #include "hal/Keyboard.h"
+#ifdef WIO_TRACKER_L2
+#include <Wire.h>
+#include <lvgl.h>
+#include "hal/IOExpander.h"
+#endif
 
 
 // Forward declarations — display & keyboard instances provided externally
@@ -34,6 +39,76 @@ namespace {
 
 
 
+#ifdef WIO_TRACKER_L2
+// -----------------------------------------------------------------------------
+// Wio Tracker L2: rails and resets are on the PCA9555 expander, and the battery
+// is measured by an ADS1115 (channel 0, behind a 1:2 divider).
+// -----------------------------------------------------------------------------
+static bool s_expanderOk = false;
+static bool s_batAdcOk = false;
+static float s_lastBatteryV = 0.0f;
+static unsigned long s_lastBatteryReadMs = 0;
+static constexpr unsigned long BATTERY_CACHE_MS = 2000;
+
+// One single-shot conversion on AIN0, +/-4.096 V range, 860 SPS. NAN on bus error.
+static float readBatteryAdcVolts() {
+    Wire.beginTransmission((uint8_t)BAT_ADC_I2C_ADDR);
+    Wire.write(0x01);   // config register
+    Wire.write(0xC3);   // start, AIN0 vs GND, +/-4.096 V, single-shot
+    Wire.write(0xE3);   // 860 SPS, comparator off
+    if (Wire.endTransmission() != 0) return NAN;
+    delay(2);           // one conversion at 860 SPS is 1.2 ms
+    Wire.beginTransmission((uint8_t)BAT_ADC_I2C_ADDR);
+    Wire.write(0x00);   // conversion register
+    if (Wire.endTransmission(false) != 0) return NAN;
+    if (Wire.requestFrom((uint8_t)BAT_ADC_I2C_ADDR, (uint8_t)2) != 2) return NAN;
+    uint8_t hi = Wire.read();
+    uint8_t lo = Wire.read();
+    int16_t raw = (int16_t)(((uint16_t)hi << 8) | lo);
+    return raw * (4.096f / 32768.0f);
+}
+
+void Power::enablePeripherals() {
+    // The expander gates the LCD, touch, SD and GNSS, so I2C comes up first.
+    // main.cpp starts Wire again afterwards with the same pins, which is harmless.
+    Wire.begin(I2C_SDA, I2C_SCL);
+    Wire.setClock(I2C_FREQ);
+    Wire.setTimeOut(20);
+    s_expanderOk = IOExpander::powerUpBoard();
+
+    // The Mesh LED shares GPIO43 with UART0 TX, which idles high and would
+    // leave it lit. Serial is on native USB here, so take the pin and turn the
+    // LED off (assumed active high, like the board's other LEDs).
+    pinMode(LED_MESH, OUTPUT);
+    digitalWrite(LED_MESH, LOW);
+}
+
+void Power::begin() {
+    _lastActivity = millis();
+    _state = ACTIVE;
+
+    Wire.beginTransmission((uint8_t)BAT_ADC_I2C_ADDR);
+    s_batAdcOk = (Wire.endTransmission() == 0);
+
+    Serial.printf("[POWER] Power manager initialized (expander %s, battery ADC %s)\n",
+                  s_expanderOk ? "OK" : "FAILED", s_batAdcOk ? "OK" : "not found");
+    if (s_batAdcOk) Serial.printf("[POWER] Battery %.2f V\n", batteryVoltage());
+}
+
+float Power::batteryVoltage() const {
+    if (!s_batAdcOk) return 0.0f;
+    unsigned long now = millis();
+    if (s_lastBatteryReadMs != 0 && now - s_lastBatteryReadMs < BATTERY_CACHE_MS) {
+        return s_lastBatteryV;
+    }
+    float v = readBatteryAdcVolts();
+    if (!isnan(v)) {
+        s_lastBatteryV = v * BAT_ADC_MULTIPLIER;
+        s_lastBatteryReadMs = now ? now : 1;
+    }
+    return s_lastBatteryV;
+}
+#else
 void Power::enablePeripherals() {
     // CRITICAL: GPIO 10 must be HIGH to enable all T-Deck Plus peripherals
     pinMode(BOARD_POWER_PIN, OUTPUT);
@@ -58,6 +133,7 @@ float Power::batteryVoltage() const {
     // Voltage divider: 2x ratio, 3.3V reference, 12-bit ADC
     return (raw / 4095.0f) * 3.3f * 2.0f;
 }
+#endif  // WIO_TRACKER_L2
 
 int Power::batteryPercent() const {
     float v = batteryVoltage();
@@ -198,6 +274,11 @@ void Power::setState(State newState) {
                 // write that can cause missed LEDC duty updates on ESP32-S3.
                 display.setBrightness(percentToPWM(_brightnessPct));
                 display.wakeup();
+#ifdef WIO_TRACKER_L2
+                // The stock firmware repaints this panel in full after sleep-out
+                // instead of trusting its display RAM; do the same.
+                lv_obj_invalidate(lv_scr_act());
+#endif
             } else {
                 display.setBrightness(percentToPWM(_brightnessPct));
             }

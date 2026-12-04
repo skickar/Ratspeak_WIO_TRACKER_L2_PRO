@@ -118,6 +118,7 @@ static Trackball* s_tb = nullptr;
 static TouchInput* s_touch = nullptr;
 static lv_group_t* s_group = nullptr;
 static lv_obj_t* s_cursor = nullptr;
+static lv_indev_t* s_touchIndev = nullptr;
 
 // Keypad indev state
 static uint32_t s_lastKey = 0;
@@ -191,6 +192,7 @@ void init(Keyboard* kb, Trackball* tb, TouchInput* touch) {
     touchDrv.read_cb = touchpad_read_cb;
     lv_indev_t* touchIndev = lv_indev_drv_register(&touchDrv);
     lv_indev_set_group(touchIndev, s_group);
+    s_touchIndev = touchIndev;
 
     // Touch cursor: semi-transparent center with brand green ring
     s_cursor = lv_obj_create(lv_layer_sys());
@@ -238,6 +240,21 @@ void feedKey(const KeyEvent& evt) {
 
 lv_group_t* group() {
     return s_group;
+}
+
+void cancelTouch() {
+    // Drop the press in progress: LVGL sends no CLICKED when it is released.
+    if (s_touchIndev) lv_indev_wait_release(s_touchIndev);
+}
+
+bool touchIsOnKeyboard() {
+#if LV_USE_KEYBOARD
+    if (!s_touchIndev) return false;
+    lv_obj_t* obj = s_touchIndev->proc.types.pointer.act_obj;
+    return obj && lv_obj_check_type(obj, &lv_keyboard_class);
+#else
+    return false;
+#endif
 }
 
 }  // namespace LvInput

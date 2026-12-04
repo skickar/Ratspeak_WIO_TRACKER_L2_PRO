@@ -4,6 +4,9 @@
 
 #include <sys/time.h>
 #include <time.h>
+#ifdef WIO_TRACKER_L2
+#include "hal/IOExpander.h"
+#endif
 
 constexpr uint32_t GPSManager::BAUD_RATES[];
 
@@ -12,6 +15,10 @@ void GPSManager::begin() {
 
     // Restore last-known time from NVS on boot
     restoreTimeFromNVS();
+
+#ifdef WIO_TRACKER_L2
+    IOExpander::gnssPower(true);   // GNSS rail is off until GPS is wanted
+#endif
 
     // Start baud rate auto-detection: try first rate
     _baudDetected = false;
@@ -104,6 +111,9 @@ void GPSManager::stop() {
     }
 
     _serial.end();
+#ifdef WIO_TRACKER_L2
+    IOExpander::gnssPower(false);
+#endif
     _running = false;
     _baudDetected = false;
     _locationValid = false;

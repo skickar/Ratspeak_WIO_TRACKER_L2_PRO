@@ -2,6 +2,7 @@
 #include "ui/Theme.h"
 #include "ui/LvTheme.h"
 #include "ui/LvTabBar.h"
+#include "config/BoardConfig.h"
 #include "reticulum/LXMFManager.h"
 #include "reticulum/AnnounceManager.h"
 #include "util/PerfTrace.h"
@@ -261,7 +262,7 @@ void LvMessageView::createUI(lv_obj_t* parent) {
         lv_event_code_t code = lv_event_get_code(e);
         if (code == LV_EVENT_FOCUSED || code == LV_EVENT_CLICKED || code == LV_EVENT_PRESSED) {
             self->refreshComposerPlaceholder();
-#ifdef RETIA_BADGE
+#ifdef RSDECK_TOUCH_OSK
             if (self->_kb) lv_obj_clear_flag(self->_kb, LV_OBJ_FLAG_HIDDEN);  // tap field -> show OSK
 #endif
         } else if (code == LV_EVENT_DEFOCUSED) {
@@ -293,8 +294,8 @@ void LvMessageView::createUI(lv_obj_t* parent) {
         self->showSendModeMenu();
     }, LV_EVENT_LONG_PRESSED, this);
 
-#ifdef RETIA_BADGE
-    // Touch on-screen keyboard for the badge (no physical keyboard). It is NOT
+#ifdef RSDECK_TOUCH_OSK
+    // Touch on-screen keyboard for boards with no physical keyboard. It is NOT
     // bound to the textarea (whose display carries a trailing "_" caret); instead
     // we feed key presses into _inputText, the composer's source of truth, so the
     // existing caret/placeholder/send logic keeps working. Shown when the field

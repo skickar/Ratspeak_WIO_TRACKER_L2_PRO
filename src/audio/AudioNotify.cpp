@@ -72,6 +72,107 @@ void AudioNotify::loop() {
 
 #else
 
+#ifdef WIO_TRACKER_L2
+// =============================================================================
+// Wio Tracker L2: the I2S data goes to an ES8311 mono codec (I2C 0x18) feeding
+// a speaker amplifier whose enable is on the I/O expander. The codec is an I2S
+// slave clocked from the ESP32's MCLK pin (256 x 16 kHz = 4.096 MHz).
+// Register sequence and divider values follow Espressif's esp-bsp es8311
+// component (Apache-2.0), reduced to this one clock/format configuration.
+// =============================================================================
+#include <Wire.h>
+#include "hal/IOExpander.h"
+
+static bool es8311Write(uint8_t reg, uint8_t value) {
+    Wire.beginTransmission((uint8_t)AUDIO_CODEC_I2C_ADDR);
+    Wire.write(reg);
+    Wire.write(value);
+    return Wire.endTransmission() == 0;
+}
+
+static bool es8311Read(uint8_t reg, uint8_t& value) {
+    Wire.beginTransmission((uint8_t)AUDIO_CODEC_I2C_ADDR);
+    Wire.write(reg);
+    if (Wire.endTransmission(false) != 0) return false;
+    if (Wire.requestFrom((uint8_t)AUDIO_CODEC_I2C_ADDR, (uint8_t)1) != 1) return false;
+    value = Wire.read();
+    return true;
+}
+
+static bool es8311Init() {
+    bool ok = true;
+    uint8_t v = 0;
+
+    // Reset, then power on
+    ok &= es8311Write(0x00, 0x1F);
+    delay(20);
+    ok &= es8311Write(0x00, 0x00);
+    ok &= es8311Write(0x00, 0x80);
+
+    // Clocks: all on, MCLK from the MCLK pin, SCLK not inverted
+    ok &= es8311Write(0x01, 0x3F);
+    ok &= es8311Read(0x06, v);
+    ok &= es8311Write(0x06, v & ~0x20);
+
+    // Dividers for MCLK 4.096 MHz at 16 kHz (table row {4096000, 16000}):
+    // pre-divider 1, multiplier x1, ADC/DAC divider 1, OSR 0x10, LRCK divider
+    // 0x00FF, BCLK divider 4
+    ok &= es8311Read(0x02, v);
+    ok &= es8311Write(0x02, v & 0x07);
+    ok &= es8311Write(0x03, 0x10);
+    ok &= es8311Write(0x04, 0x10);
+    ok &= es8311Write(0x05, 0x00);
+    ok &= es8311Read(0x06, v);
+    ok &= es8311Write(0x06, (v & 0xE0) | 0x03);
+    ok &= es8311Read(0x07, v);
+    ok &= es8311Write(0x07, v & 0xC0);
+    ok &= es8311Write(0x08, 0xFF);
+
+    // Format: I2S slave, 16-bit in and out
+    ok &= es8311Read(0x00, v);
+    ok &= es8311Write(0x00, v & 0xBF);
+    ok &= es8311Write(0x09, 0x0C);
+    ok &= es8311Write(0x0A, 0x0C);
+
+    // Analog power-up, DAC on, output drive enabled, equalizers bypassed
+    ok &= es8311Write(0x0D, 0x01);
+    ok &= es8311Write(0x0E, 0x02);
+    ok &= es8311Write(0x12, 0x00);
+    ok &= es8311Write(0x13, 0x10);
+    ok &= es8311Write(0x1C, 0x6A);
+    ok &= es8311Write(0x37, 0x08);
+
+    // DAC volume 0xBF = 0 dB; loudness is set by the sample amplitude (_volume)
+    ok &= es8311Write(0x32, 0xBF);
+    return ok;
+}
+
+// The speaker amp is only powered while there is something to play.
+static bool s_ampOn = false;
+static unsigned long s_ampLastUseMs = 0;
+static constexpr unsigned long AMP_SETTLE_MS = 250;   // as the stock firmware waits
+static constexpr unsigned long AMP_IDLE_OFF_MS = 2000;
+
+static void ampWake() {
+    if (!s_ampOn) {
+        IOExpander::speakerAmp(true);
+        s_ampOn = true;
+        delay(AMP_SETTLE_MS);
+    }
+    s_ampLastUseMs = millis();
+}
+
+static void ampIdle() {
+    if (s_ampOn && millis() - s_ampLastUseMs > AMP_IDLE_OFF_MS) {
+        IOExpander::speakerAmp(false);
+        s_ampOn = false;
+    }
+}
+#else
+static inline void ampWake() {}
+static inline void ampIdle() {}
+#endif  // WIO_TRACKER_L2
+
 void AudioNotify::begin() {
     i2s_config_t i2s_config = {};
     i2s_config.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
@@ -106,6 +207,15 @@ void AudioNotify::begin() {
     }
 
     i2s_zero_dma_buffer(I2S_PORT);
+#ifdef WIO_TRACKER_L2
+    // MCLK is running now, so the codec can be configured.
+    if (!es8311Init()) {
+        Serial.println("[AUDIO] ES8311 codec init failed");
+        i2s_driver_uninstall(I2S_PORT);
+        return;
+    }
+    Serial.println("[AUDIO] ES8311 codec configured");
+#endif
     _i2sReady = true;
     Serial.println("[AUDIO] I2S initialized");
 }
@@ -119,6 +229,7 @@ void AudioNotify::end() {
 
 void AudioNotify::writeTone(uint16_t freq, uint16_t durationMs) {
     if (!_enabled || !_i2sReady) return;
+    ampWake();
 
     int numSamples = (AUDIO_SAMPLE_RATE * durationMs) / 1000;
     int16_t* buf = (int16_t*)ps_malloc(numSamples * sizeof(int16_t));
@@ -161,6 +272,7 @@ void AudioNotify::writeSilence(uint16_t durationMs) {
 
 void AudioNotify::playMessage() {
     if (!_enabled || !_i2sReady) return;
+    ampWake();
 
     const int sr = AUDIO_SAMPLE_RATE;
     const int toneMs = 34;
@@ -210,6 +322,7 @@ void AudioNotify::requestMessage() {
 }
 
 void AudioNotify::loop() {
+    ampIdle();
     if (!_messagePending) return;
     _messagePending = false;
     playMessage();
@@ -232,6 +345,7 @@ void AudioNotify::playError() {
 
 void AudioNotify::playBoot() {
     if (!_enabled || !_i2sReady) return;
+    ampWake();
 
     // === RSDECK BOOT SEQUENCE ===
     // Sci-fi computer startup: sweep -> digital arpeggio -> confirmation

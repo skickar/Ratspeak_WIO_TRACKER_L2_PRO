@@ -1,8 +1,16 @@
 #pragma once
 
 #include <Arduino.h>
-#include <SD.h>
 #include <SPI.h>
+// RS_SD is the mounted card filesystem. The Wio Tracker L2 wires its card to
+// the SDMMC host (1-bit); every other board uses SPI.
+#ifdef WIO_TRACKER_L2
+#include <SD_MMC.h>
+#define RS_SD SD_MMC
+#else
+#include <SD.h>
+#define RS_SD SD
+#endif
 
 class SDStore {
 public:

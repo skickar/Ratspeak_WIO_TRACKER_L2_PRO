@@ -1,9 +1,12 @@
 #pragma once
 
-// Board selector. Define -DRETIA_BADGE for the Retia DEF CON badge; the default
-// (no flag) is the LilyGo T-Deck Plus that upstream rsDeck targets.
-#ifdef RETIA_BADGE
+// Board selector. Define -DRETIA_BADGE for the Retia DEF CON badge or
+// -DWIO_TRACKER_L2 for the Seeed Wio Tracker L2 / L2 Pro; the default (no flag)
+// is the LilyGo T-Deck Plus that upstream rsDeck targets.
+#if defined(RETIA_BADGE)
 #include "BoardConfig_badge.h"
+#elif defined(WIO_TRACKER_L2)
+#include "BoardConfig_wio_l2.h"
 #else
 
 // =============================================================================
@@ -93,4 +96,14 @@
 #define MAX_PACKET_SIZE     255
 #define SPI_FREQUENCY       8000000   // 8 MHz SPI clock for SX1262
 
-#endif // RETIA_BADGE
+#endif // board selector
+
+// --- Defaults shared by every board ---
+#ifndef I2C_FREQ
+#define I2C_FREQ            400000
+#endif
+
+// Boards with no physical keyboard type on the LVGL on-screen keyboard.
+#if defined(RETIA_BADGE) || defined(WIO_TRACKER_L2)
+#define RSDECK_TOUCH_OSK    1
+#endif

@@ -50,7 +50,7 @@ namespace {
 constexpr size_t RNS_COPY_CHUNK = 512;
 
 bool copySDToFlash(const char* sdPath, const char* flashPath) {
-    File in = SD.open(sdPath, FILE_READ);
+    File in = RS_SD.open(sdPath, FILE_READ);
     if (!in) return false;
 
     String path = String(flashPath);
@@ -97,8 +97,8 @@ bool copyFlashToSD(SDStore* sd, const char* flashPath, const char* sdPath) {
 
     String tmpPath = path + ".tmp";
     String bakPath = path + ".bak";
-    SD.remove(tmpPath.c_str());
-    File out = SD.open(tmpPath.c_str(), FILE_WRITE);
+    RS_SD.remove(tmpPath.c_str());
+    File out = RS_SD.open(tmpPath.c_str(), FILE_WRITE);
     if (!out) {
         in.close();
         PerfTrace::write("sd", "rns-copy", sdPath, copiedBytes, startMs, false);
@@ -118,22 +118,22 @@ bool copyFlashToSD(SDStore* sd, const char* flashPath, const char* sdPath) {
     out.close();
 
     if (!ok) {
-        SD.remove(tmpPath.c_str());
+        RS_SD.remove(tmpPath.c_str());
         PerfTrace::write("sd", "rns-copy", sdPath, copiedBytes, startMs, false);
         return false;
     }
-    if (SD.exists(sdPath)) {
-        SD.remove(bakPath.c_str());
-        SD.rename(sdPath, bakPath.c_str());
+    if (RS_SD.exists(sdPath)) {
+        RS_SD.remove(bakPath.c_str());
+        RS_SD.rename(sdPath, bakPath.c_str());
     }
-    SD.remove(sdPath);
-    if (!SD.rename(tmpPath.c_str(), sdPath)) {
-        if (SD.exists(bakPath.c_str())) SD.rename(bakPath.c_str(), sdPath);
-        SD.remove(tmpPath.c_str());
+    RS_SD.remove(sdPath);
+    if (!RS_SD.rename(tmpPath.c_str(), sdPath)) {
+        if (RS_SD.exists(bakPath.c_str())) RS_SD.rename(bakPath.c_str(), sdPath);
+        RS_SD.remove(tmpPath.c_str());
         PerfTrace::write("sd", "rns-copy", sdPath, copiedBytes, startMs, false);
         return false;
     }
-    SD.remove(bakPath.c_str());
+    RS_SD.remove(bakPath.c_str());
     PerfTrace::write("sd", "rns-copy", sdPath, copiedBytes, startMs, true);
     return true;
 }

@@ -21,4 +21,10 @@ lv_group_t* group();
 // Re-apply palette colors to the touch cursor after a theme switch
 void applyTheme();
 
+// Abandon the touch press in progress so that releasing it is not a tap.
+void cancelTouch();
+
+// True while the finger is down on an on-screen keyboard.
+bool touchIsOnKeyboard();
+
 }  // namespace LvInput

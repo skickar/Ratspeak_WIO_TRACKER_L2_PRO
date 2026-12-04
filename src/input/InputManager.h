@@ -63,4 +63,27 @@ private:
     unsigned long _bLastMs = 0;
     unsigned long _bootLastMs = 0;
 #endif
+
+#ifdef WIO_TRACKER_L2
+    // Wio Tracker L2: USER button (Back, hold = long-press), WAKE button on the
+    // I/O expander (screen on/off), and horizontal swipes as left/right keys.
+    void updateWioButtons();
+    void updateWioSwipe();
+
+    bool _userPending = false;
+    bool _userLongFired = false;
+    bool _userFromScreenOn = true;
+    unsigned long _userStartMs = 0;
+    unsigned long _userLastDownMs = 0;
+
+    bool _wakePrev = false;
+    unsigned long _wakePollMs = 0;
+    static constexpr unsigned long WAKE_POLL_MS = 25;
+
+    bool _swipeTracking = false;
+    bool _swipeFired = false;
+    int16_t _swipeStartX = 0;
+    int16_t _swipeStartY = 0;
+    static constexpr int16_t SWIPE_MIN_PX = 60;
+#endif
 };

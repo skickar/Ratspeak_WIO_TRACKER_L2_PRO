@@ -7,6 +7,11 @@ Trackball* Trackball::_instance = nullptr;
 
 bool Trackball::begin() {
     _instance = this;
+#ifdef WIO_TRACKER_L2
+    // No trackball or d-pad on this board (TBALL_* are -1): nothing to attach.
+    Serial.println("[TRACKBALL] Not present on this board");
+    return false;
+#endif
 
     // Configure trackball GPIOs as inputs with pullup
     pinMode(TBALL_UP, INPUT_PULLUP);

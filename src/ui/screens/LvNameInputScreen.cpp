@@ -2,6 +2,7 @@
 #include "ui/Theme.h"
 #include "ui/LvTheme.h"
 #include "ui/LvInput.h"
+#include "config/BoardConfig.h"
 #include "config/Config.h"
 #include "fonts/fonts.h"
 
@@ -114,8 +115,8 @@ void LvNameInputScreen::createUI(lv_obj_t* parent) {
     lv_label_set_text(ver, verBuf);
     lv_obj_align(ver, LV_ALIGN_BOTTOM_MID, 0, -10);
 
-#ifdef RETIA_BADGE
-    // The badge has no physical keyboard: add a touch on-screen keyboard linked
+#ifdef RSDECK_TOUCH_OSK
+    // No physical keyboard (badge, Wio Tracker L2): add a touch on-screen keyboard linked
     // to the textarea. Reposition the field above it and hide the elements that
     // would sit under the keyboard.
     lv_obj_align(_textarea, LV_ALIGN_TOP_MID, 0, 66);

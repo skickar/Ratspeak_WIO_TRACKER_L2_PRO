@@ -20,6 +20,15 @@
 #include <HTTPClient.h>
 #include "fonts/fonts.h"
 
+// What the user holds to confirm a destructive action, and what cancels it.
+#ifdef WIO_TRACKER_L2
+#define HOLD_CONFIRM "Hold USER button"
+#define CANCEL_HINT  "Tap USER to cancel."
+#else
+#define HOLD_CONFIRM "Hold trackball"
+#define CANCEL_HINT  "Esc cancels."
+#endif
+
 struct RadioPresetLv {
     const char* name;
     uint8_t sf; uint32_t bw; uint8_t cr; int8_t txPower; long preamble;
@@ -229,10 +238,10 @@ const char* LvSettingsScreen::confirmationTitle() const {
 }
 
 const char* LvSettingsScreen::confirmationDetail() const {
-    if (_confirmingInitSD) return "Hold trackball to format. Esc cancels.";
-    if (_confirmingWipeSD) return "Hold trackball to erase SD data. Esc cancels.";
-    if (_confirmingReset) return "Hold trackball to erase device. Esc cancels.";
-    if (_confirmingDevMode) return "Hold trackball to unlock. Esc cancels.";
+    if (_confirmingInitSD) return HOLD_CONFIRM " to format. " CANCEL_HINT;
+    if (_confirmingWipeSD) return HOLD_CONFIRM " to erase SD data. " CANCEL_HINT;
+    if (_confirmingReset) return HOLD_CONFIRM " to erase device. " CANCEL_HINT;
+    if (_confirmingDevMode) return HOLD_CONFIRM " to unlock. " CANCEL_HINT;
     return nullptr;
 }
 
@@ -703,7 +712,7 @@ void LvSettingsScreen::buildItems() {
                 rebuildItemList();
                 return;
             }
-            if (_ui) _ui->lvStatusBar().showToast("Hold trackball to unlock RF controls", 2500);
+            if (_ui) _ui->lvStatusBar().showToast(HOLD_CONFIRM " to unlock RF controls", 2500);
         };
         _items.push_back(devModeItem);
         idx++;
@@ -1114,7 +1123,7 @@ void LvSettingsScreen::buildItems() {
                 rebuildItemList();
                 return;
             }
-            if (_ui) _ui->lvStatusBar().showToast("Hold trackball to format SD", 2500);
+            if (_ui) _ui->lvStatusBar().showToast(HOLD_CONFIRM " to format SD", 2500);
         };
         _items.push_back(initSD);
         idx++;
@@ -1136,7 +1145,7 @@ void LvSettingsScreen::buildItems() {
                 rebuildItemList();
                 return;
             }
-            if (_ui) _ui->lvStatusBar().showToast("Hold trackball to erase SD data", 2500);
+            if (_ui) _ui->lvStatusBar().showToast(HOLD_CONFIRM " to erase SD data", 2500);
         };
         _items.push_back(wipeSD);
         idx++;
@@ -1154,7 +1163,7 @@ void LvSettingsScreen::buildItems() {
                 rebuildItemList();
                 return;
             }
-            if (_ui) _ui->lvStatusBar().showToast("Hold trackball to erase device", 2500);
+            if (_ui) _ui->lvStatusBar().showToast(HOLD_CONFIRM " to erase device", 2500);
         };
         _items.push_back(factoryReset);
         idx++;
@@ -1488,6 +1497,17 @@ void LvSettingsScreen::rebuildItemList() {
             lv_obj_add_event_cb(row, [](lv_event_t* e) {
                 auto* self = (LvSettingsScreen*)lv_event_get_user_data(e);
                 int idx = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
+#ifdef WIO_TRACKER_L2
+                // Touch-only board, no Enter key: tapping the row that is being
+                // edited confirms the value (swipe left/right adjusts it, the
+                // USER button cancels).
+                if ((self->_editing || self->_freqEditing) && idx == self->_selectedIdx) {
+                    KeyEvent confirm = {};
+                    confirm.enter = true;
+                    self->handleKey(confirm);
+                    return;
+                }
+#endif
                 if (self->_editing || self->_textEditing || self->_freqEditing) {
                     self->_editing = false;
                     self->_textEditing = false;

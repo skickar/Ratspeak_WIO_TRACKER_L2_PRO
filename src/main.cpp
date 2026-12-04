@@ -415,7 +415,11 @@ void onHotkeyAutoIface() {
 }
 void onHotkeyDiag() {
     Serial.println("=== DIAGNOSTIC DUMP ===");
+#ifdef WIO_TRACKER_L2
+    Serial.printf("Device: rsDeck Wio Tracker L2\n");
+#else
     Serial.printf("Device: rsDeck T-Deck Plus\n");
+#endif
     Serial.printf("Identity: %s\n", rns.identityHash().c_str());
     Serial.printf("Transport: %s\n", rns.isTransportActive() ? "ACTIVE" : "OFFLINE");
     Serial.printf("Paths: %d  Links: %d\n", (int)rns.pathCount(), (int)rns.linkCount());
@@ -1100,7 +1104,11 @@ void setup() {
     Serial.println();
     Serial.println("=================================");
     Serial.printf("  rsDeck v%s\n", RSDECK_VERSION_STRING);
+#ifdef WIO_TRACKER_L2
+    Serial.println("  Seeed Wio Tracker L2");
+#else
     Serial.println("  LilyGo T-Deck Plus");
+#endif
     Serial.println("=================================");
 
     esp_reset_reason_t reason = esp_reset_reason();
@@ -1137,14 +1145,14 @@ void setup() {
 
     // Step 3: Initialize I2C bus (shared by keyboard + touchscreen)
     Wire.begin(I2C_SDA, I2C_SCL);
-    Wire.setClock(400000);
+    Wire.setClock(I2C_FREQ);
     Wire.setTimeOut(20);
 
     // Step 3.5: Initialize shared SPI bus
     sharedSPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);
     // Deassert all slave CS pins to prevent bus contention
     pinMode(LORA_CS, OUTPUT); digitalWrite(LORA_CS, HIGH);
-    pinMode(SD_CS, OUTPUT);   digitalWrite(SD_CS, HIGH);
+    if (SD_CS >= 0) { pinMode(SD_CS, OUTPUT); digitalWrite(SD_CS, HIGH); }  // no CS on an SDMMC card
     bootTraceStage("i2c-spi");
 
     // Mount flash before radio bring-up so persisted RF settings are used from
@@ -1531,7 +1539,7 @@ void setup() {
         gps.setPosixTZ(currentPosixTZ());
         gps.setLocationEnabled(userConfig.settings().gpsLocationEnabled);
         gps.begin();
-        Serial.println("[BOOT] GPS UART started (MIA-M10Q)");
+        Serial.println("[BOOT] GPS UART started");
         bootTraceStage("gps-start");
     }
 #endif
